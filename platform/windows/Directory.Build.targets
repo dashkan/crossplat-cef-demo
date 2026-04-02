@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup Condition="'$(ProjectName)' == 'demo'">
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+  </ItemGroup>
+  <ItemDefinitionGroup Condition="'$(ProjectName)' == 'demo'">
+    <Midl><OutputDirectory /></Midl>
+  </ItemDefinitionGroup>
+</Project>

@@ -1,0 +1,14 @@
+build-macos/
+build-win-arm64/
+build-win-x64/
+third_party/
+.DS_Store
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dll
+*.dylib
+*.log
+.claude/

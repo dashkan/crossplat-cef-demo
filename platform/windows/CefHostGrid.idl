@@ -1,0 +1,7 @@
+namespace demo {
+    [default_interface]
+    runtimeclass CefHostGrid : Microsoft.UI.Xaml.Controls.Grid {
+        CefHostGrid();
+        void SetCursorShape(Microsoft.UI.Input.InputSystemCursorShape shape);
+    }
+}

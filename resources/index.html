@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CEF Native Bindings Test</title>
+    <style>
+        body { font-family: -apple-system, 'Segoe UI', sans-serif; padding: 40px; background: #1e1e1e; color: #eee; }
+        h1 { color: #58a6ff; }
+        .result { margin: 16px 0; padding: 12px; background: #2d2d2d; border-radius: 8px; font-family: monospace; }
+        button { padding: 8px 16px; background: #58a6ff; color: #000; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        button:hover { background: #79b8ff; }
+        .error { color: #f85149; }
+        .success { color: #56d364; }
+    </style>
+</head>
+<body>
+    <h1>CEF Native Bindings POC</h1>
+
+    <h3>native.greeting()</h3>
+    <div class="result" id="greeting">Waiting...</div>
+
+    <h3>native.add(17, 25)</h3>
+    <div class="result" id="add">Waiting...</div>
+
+    <button onclick="runTests()">Run Tests</button>
+
+    <script>
+        function runTests() {
+            try {
+                if (typeof window.native === 'undefined') {
+                    document.getElementById('greeting').innerHTML = '<span class="error">window.native not available — not running in CEF?</span>';
+                    return;
+                }
+
+                let greeting = window.native.greeting();
+                document.getElementById('greeting').innerHTML = '<span class="success">' + greeting + '</span>';
+
+                let sum = window.native.add(17, 25);
+                document.getElementById('add').innerHTML = '<span class="success">' + sum + ' (expected 42)</span>';
+            } catch (e) {
+                document.getElementById('greeting').innerHTML = '<span class="error">Error: ' + e.message + '</span>';
+            }
+        }
+
+        // Auto-run on load
+        if (document.readyState === 'complete') runTests();
+        else window.addEventListener('load', runTests);
+    </script>
+</body>
+</html>

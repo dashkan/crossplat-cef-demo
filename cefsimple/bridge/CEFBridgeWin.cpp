@@ -85,8 +85,6 @@ void CEFBridgeWin::CreateBrowser(int width, int height) {
 
   CefWindowInfo window_info;
   window_info.SetAsWindowless(nullptr);
-  // Use software rendering for now (OnPaint with BGRA buffer).
-  // Set shared_texture_enabled = true to switch to OnAcceleratedPaint later.
   window_info.shared_texture_enabled = false;
 
   CefBrowserSettings browser_settings;
@@ -107,6 +105,13 @@ void CEFBridgeWin::CreateBrowser(int width, int height) {
 void CEFBridgeWin::SetFrameCallback(FrameCallback cb) {
   if (g_client) {
     g_client->GetOsrHandler()->SetFrameCallback(std::move(cb));
+  }
+}
+
+void CEFBridgeWin::SetTextureCallback(TextureCallback cb) {
+  if (g_client) {
+    g_client->GetOsrHandler()->SetTextureCallback(
+        [cb](void* handle) { if (cb) cb(static_cast<HANDLE>(handle)); });
   }
 }
 

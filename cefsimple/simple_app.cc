@@ -114,6 +114,10 @@ void SimpleApp::OnBeforeCommandLineProcessing(
   command_line->AppendSwitchWithValue("password-store", "basic");
   command_line->AppendSwitch("disable-cookie-encryption");
 
+  // Enable GPU for OSR shared textures.
+  command_line->AppendSwitch("enable-gpu");
+  command_line->AppendSwitch("ignore-gpu-blocklist");
+
   // Set default URL if not already provided.
   if (!command_line->HasSwitch("default-url")) {
     command_line->AppendSwitchWithValue("default-url", start_url_);

@@ -2,11 +2,10 @@
 #include "MainWindow.xaml.h"
 #include "MainWindow.g.cpp"
 
-#include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
 #include <winrt/Microsoft.UI.Input.h>
-#include <winrt/Windows.Storage.Streams.h>
 #include "CEFBridgeWin.h"
 #include "CefHostGrid.h"
+#include <winrt/Windows.Storage.Streams.h>
 #include <microsoft.ui.xaml.window.h>
 #include <cstdio>
 
@@ -24,9 +23,8 @@ static void KbLog(const char* fmt, ...) {
 }
 
 using namespace winrt;
-using namespace Microsoft::UI::Xaml;
-using namespace Microsoft::UI::Xaml::Controls;
-using namespace Microsoft::UI::Xaml::Media::Imaging;
+using namespace winrt::Microsoft::UI::Xaml;
+using namespace winrt::Microsoft::UI::Xaml::Controls;
 
 namespace winrt::demo::implementation {
 
@@ -35,7 +33,6 @@ MainWindow::MainWindow() {
     m_kbRegistered = false;
 }
 
-// Round up to next multiple of 512 to reduce reallocations.
 static int RoundUp512(int v) { return ((v + 511) / 512) * 512; }
 
 void MainWindow::UpdateBitmap(const void* buffer, int width, int height) {
@@ -44,15 +41,14 @@ void MainWindow::UpdateBitmap(const void* buffer, int width, int height) {
     int needW = RoundUp512(width);
     int needH = RoundUp512(height);
 
-    // Only reallocate if the current bitmap is too small.
     if (!m_bitmap || needW > m_bitmapAllocW || needH > m_bitmapAllocH) {
         m_bitmapAllocW = needW;
         m_bitmapAllocH = needH;
-        m_bitmap = WriteableBitmap(m_bitmapAllocW, m_bitmapAllocH);
+        m_bitmap = winrt::Microsoft::UI::Xaml::Media::Imaging::WriteableBitmap(
+            m_bitmapAllocW, m_bitmapAllocH);
         browserImage().Source(m_bitmap);
     }
 
-    // Copy CEF's buffer into the active region of the (larger) bitmap.
     uint8_t* dest = m_bitmap.PixelBuffer().data();
     const uint8_t* src = static_cast<const uint8_t*>(buffer);
     int srcStride = width * 4;
@@ -62,10 +58,6 @@ void MainWindow::UpdateBitmap(const void* buffer, int width, int height) {
         memcpy(dest + y * dstStride, src + y * srcStride, srcStride);
     }
 
-    m_activeW = width;
-    m_activeH = height;
-
-    // Clip the Image to only show the active region (hide padding).
     browserImage().Clip(
         winrt::Microsoft::UI::Xaml::Media::RectangleGeometry());
     auto clip = browserImage().Clip().as<
@@ -74,6 +66,7 @@ void MainWindow::UpdateBitmap(const void* buffer, int width, int height) {
 
     m_bitmap.Invalidate();
 }
+
 
 void MainWindow::OnBrowserImageSizeChanged(
     Windows::Foundation::IInspectable const&,
@@ -89,11 +82,10 @@ void MainWindow::OnBrowserImageSizeChanged(
         CEFBridgeWin::CreateBrowser(w, h);
         m_browserCreated = true;
 
-        // Set up the frame callback to update the Image control.
+        // Set up frame callback — CEF delivers BGRA buffers via OnPaint.
         auto dispatcherQueue = this->DispatcherQueue();
         CEFBridgeWin::SetFrameCallback(
             [this, dispatcherQueue](const void* buffer, int bw, int bh) {
-                // Make a copy of the buffer since it's only valid during callback.
                 size_t sz = static_cast<size_t>(bw) * bh * 4;
                 auto copy = std::make_shared<std::vector<uint8_t>>(
                     static_cast<const uint8_t*>(buffer),
@@ -199,7 +191,6 @@ void MainWindow::OnBrowserImageSizeChanged(
             KbLog("Keyboard handlers registered\n");
         }
     } else {
-        // No debounce — oversized bitmap avoids reallocation.
         CEFBridgeWin::ResizeView(w, h);
     }
 }

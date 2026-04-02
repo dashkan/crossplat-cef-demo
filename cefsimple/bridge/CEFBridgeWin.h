@@ -7,9 +7,11 @@
 // Plain C++ bridge to CEF OSR — callable from C++/WinRT code.
 class CEFBridgeWin {
  public:
-  // Callback when a new frame is rendered (BGRA buffer, upper-left origin).
+  // Software path: BGRA buffer callback.
   using FrameCallback = std::function<void(const void* buffer, int width,
                                            int height)>;
+  // GPU path: shared texture handle callback.
+  using TextureCallback = std::function<void(HANDLE sharedHandle)>;
 
   // Initialize CEF with external message pump + OSR mode.
   static bool Initialize(HINSTANCE hInstance, const std::wstring& defaultURL);
@@ -17,8 +19,11 @@ class CEFBridgeWin {
   // Create an off-screen browser. Frames delivered via the callback.
   static void CreateBrowser(int width, int height);
 
-  // Set the callback for receiving rendered frames.
+  // Set the callback for receiving rendered frames (software path).
   static void SetFrameCallback(FrameCallback cb);
+
+  // Set the callback for receiving shared textures (GPU path).
+  static void SetTextureCallback(TextureCallback cb);
 
   // Notify CEF that the view size changed.
   static void ResizeView(int width, int height);

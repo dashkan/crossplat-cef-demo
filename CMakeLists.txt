@@ -197,6 +197,8 @@ if(OS_WINDOWS)
         platform/windows/CefHostGrid.idl
         platform/windows/CefHostGrid.h
         platform/windows/CefHostGrid.cpp
+        platform/windows/D3D11Renderer.h
+        platform/windows/D3D11Renderer.cpp
         platform/windows/pch.h
     )
 

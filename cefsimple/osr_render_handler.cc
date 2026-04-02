@@ -29,6 +29,11 @@ void OsrRenderHandler::SetFrameCallback(FrameCallback cb) {
   frame_callback_ = std::move(cb);
 }
 
+void OsrRenderHandler::SetTextureCallback(TextureCallback cb) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  texture_callback_ = std::move(cb);
+}
+
 void OsrRenderHandler::GetViewRect(CefRefPtr<CefBrowser> browser,
                                     CefRect& rect) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -61,6 +66,13 @@ void OsrRenderHandler::OnAcceleratedPaint(
     PaintElementType type,
     const RectList& dirtyRects,
     const CefAcceleratedPaintInfo& info) {
-  // TODO: implement shared texture path for GPU-accelerated rendering.
-  // For now, using software OnPaint.
+  DebugLog("OnAcceleratedPaint: type=%d, handle=%p, has_cb=%d\n",
+           type, info.shared_texture_handle, texture_callback_ ? 1 : 0);
+  if (type != PET_VIEW) return;
+
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (texture_callback_) {
+    // Pass the shared texture handle to the host for GPU compositing.
+    texture_callback_(info.shared_texture_handle);
+  }
 }

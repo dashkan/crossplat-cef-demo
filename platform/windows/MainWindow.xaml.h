@@ -2,7 +2,6 @@
 #include "MainWindow.g.h"
 
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
-#include <winrt/Microsoft.Graphics.Display.h>
 
 namespace winrt::demo::implementation {
     struct MainWindow : MainWindowT<MainWindow> {
@@ -46,10 +45,8 @@ namespace winrt::demo::implementation {
         Microsoft::UI::Xaml::UIElement m_contextMenuTarget{nullptr};
         Microsoft::UI::Xaml::Controls::MenuFlyout m_contextMenu{nullptr};
         winrt::Microsoft::UI::Xaml::Media::Imaging::WriteableBitmap m_bitmap{nullptr};
-        int m_bitmapAllocW = 0;  // Allocated bitmap dimensions (rounded up to 512)
+        int m_bitmapAllocW = 0;
         int m_bitmapAllocH = 0;
-        int m_activeW = 0;       // Active content dimensions (actual CEF render size)
-        int m_activeH = 0;
         void UpdateBitmap(const void* buffer, int width, int height);
     };
 }

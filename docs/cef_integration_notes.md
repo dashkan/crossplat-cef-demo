@@ -56,8 +56,15 @@ type: project
 - **Windows**: CEF uses OSR with `OnAcceleratedPaint` + D3D11 shared textures + SwapChainPanel. Software `OnPaint` path used for POC only.
 - Software OSR POC matches Chrome FPS on all WebGL samples tested (Windows ARM64), but the real app should use shared textures to avoid CPU round-trip.
 
+## OSR use cases
+1. **This project (design tool):** OSR needed on Windows only (WinUI 3 can't host child HWNDs). macOS uses SetAsChild.
+2. **Playout engine (separate project):** OSR on all platforms for rendering CEF to textures. Also used for design-time preview.
+
+See `docs/cef_osr_gpu_acceleration.md` for detailed D3D11 shared texture findings.
+
 ## Future work
-- Switch to `OnAcceleratedPaint` + D3D11 shared textures + SwapChainPanel
+- Debug D3D11 shared texture path on real Windows hardware (intermittent rendering issue)
+- GPU path for playout engine: D3D11 (Win), Metal/IOSurface (macOS), Vulkan/DMA-BUF (Linux)
 - Load local HTML on Windows (currently google.com for testing)
 - Wire up native JS bindings test page on Windows
 - IME support for text input

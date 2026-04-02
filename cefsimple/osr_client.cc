@@ -9,7 +9,7 @@
 static void OsrLog(const char* fmt, ...) {
   FILE* f = nullptr;
 #ifdef _WIN32
-  fopen_s(&f, "C:/Users/ashkan/cef_osr_client.log", "a");
+  fopen_s(&f, "cef_osr_client.log", "a");
 #endif
   if (f) {
     va_list args;

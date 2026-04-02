@@ -5,6 +5,9 @@
 #include <winrt/Microsoft.UI.Input.h>
 #include "CEFBridgeWin.h"
 #include "CefHostGrid.h"
+#if USE_SHARED_TEXTURES
+#include "D3D11Renderer.h"
+#endif
 #include <winrt/Windows.Storage.Streams.h>
 #include <microsoft.ui.xaml.window.h>
 #include <cstdio>
@@ -82,7 +85,25 @@ void MainWindow::OnBrowserImageSizeChanged(
         CEFBridgeWin::CreateBrowser(w, h);
         m_browserCreated = true;
 
-        // Set up frame callback — CEF delivers BGRA buffers via OnPaint.
+#if USE_SHARED_TEXTURES
+        // GPU path: CEF delivers shared texture handles via OnAcceleratedPaint.
+        // D3D11Renderer copies them into a SurfaceImageSource displayed by the Image control.
+        if (!m_d3dInitialized) {
+            m_d3dRenderer = new D3D11Renderer();
+            m_d3dInitialized = m_d3dRenderer->Initialize();
+        }
+        CEFBridgeWin::SetTextureCallback(
+            [this](HANDLE sharedHandle) {
+                auto oldSis = m_d3dRenderer->GetImageSource();
+                m_d3dRenderer->RenderSharedTexture(sharedHandle);
+                auto newSis = m_d3dRenderer->GetImageSource();
+                // Update Image source when SIS is recreated (size changed).
+                if (newSis != oldSis) {
+                    browserImage().Source(newSis);
+                }
+            });
+#else
+        // Software path: CEF delivers BGRA buffers via OnPaint.
         auto dispatcherQueue = this->DispatcherQueue();
         CEFBridgeWin::SetFrameCallback(
             [this, dispatcherQueue](const void* buffer, int bw, int bh) {
@@ -95,6 +116,7 @@ void MainWindow::OnBrowserImageSizeChanged(
                     UpdateBitmap(copy->data(), cw, ch);
                 });
             });
+#endif
 
         CEFBridgeWin::SetFocus(true);
 
@@ -192,6 +214,8 @@ void MainWindow::OnBrowserImageSizeChanged(
         }
     } else {
         CEFBridgeWin::ResizeView(w, h);
+        CEFBridgeWin::DoMessageLoopWork();
+        CEFBridgeWin::Invalidate();
     }
 }
 

@@ -126,14 +126,24 @@ Located in `tests/cefclient/browser/` in the CEF repo:
 
 ## Files in this project
 
-- `platform/windows/D3D11Renderer.h/cpp` — Our D3D11 implementation (works but intermittent)
-- Currently disabled: `shared_texture_enabled = false` in CEFBridgeWin.cpp
-- Software OnPaint path is the active fallback
+- `platform/windows/D3D11Renderer.h/cpp` — D3D11 + SurfaceImageSource implementation (working)
+- Toggled via CMake: `-DUSE_SHARED_TEXTURES=ON` (GPU) or `OFF` (software OnPaint)
+- `CEFBridgeWin.cpp` sets `shared_texture_enabled` based on the toggle
 
-## Debugging plan (for real Windows hardware)
-1. Enable D3D11 debug layer (`D3D11_CREATE_DEVICE_DEBUG`)
-2. Attach Visual Studio debugger
-3. Check for D3D11 warnings/errors in Output window
-4. Test if the issue is Present timing (try different VSync settings)
-5. Test if the issue is threading (try dispatching Present to a different thread)
-6. Compare behavior with cefclient's D3D11 OSR on the same machine
+## Implementation history (2026-04-02)
+
+### SwapChainPanel approach (abandoned)
+Tried `CreateSwapChainForComposition` + `SwapChainPanel`. Had fundamental issues:
+1. **Swap chain thrashing during resize** — CEF's texture pool delivers old-size frames after resize, causing swap chain to bounce between sizes. Each `ResizeBuffers` clears the back buffer.
+2. **Win32 modal resize loop blocks DispatcherQueue timers** — CEF message pump stops during drag-resize, so no new frames arrive. Only input events (mouse move) break the stall.
+3. **Present timing conflicts with WinUI compositor** — `Present1` with VSync blocks the UI thread, starving CEF's message pump. `DXGI_PRESENT_DO_NOT_WAIT` helps but doesn't fix the resize issues.
+4. **No keyed mutex on CEF shared textures** — CEF docs: "The shared texture is instantiated without a keyed mutex." Synchronization relies on the callback scope contract instead.
+
+### SurfaceImageSource approach (working)
+Replaced SwapChainPanel with `SurfaceImageSource` — the proper WinUI pattern for external D3D content:
+1. `BeginDraw()` → get D3D surface → `CopySubresourceRegion` from shared texture → `EndDraw()`
+2. SIS is an `ImageSource` — set directly on a WinUI `Image` control
+3. No swap chain, no Present, no compositor conflict
+4. SIS is recreated when texture size changes (CEF delivers new size after `WasResized`)
+5. `Invalidate(PET_VIEW)` called from `SizeChanged` to force CEF repaint after resize
+6. Performance comparable to software OnPaint path; real benefit expected with heavy GPU content (WebGL, video)

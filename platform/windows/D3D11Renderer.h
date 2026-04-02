@@ -4,26 +4,32 @@
 #include <dxgi1_2.h>
 #include <wrl/client.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
 
 class D3D11Renderer {
  public:
-  bool Initialize(winrt::Microsoft::UI::Xaml::Controls::SwapChainPanel const& panel,
-                  int width, int height);
+  bool Initialize();
+
+  // Called from OnAcceleratedPaint. Copies shared texture into the
+  // SurfaceImageSource. Safe to call with any size — recreates the
+  // surface if the texture dimensions change.
   void RenderSharedTexture(HANDLE sharedHandle);
+
+  // Returns the current SurfaceImageSource for display in a WinUI Image.
+  winrt::Microsoft::UI::Xaml::Media::Imaging::SurfaceImageSource GetImageSource() const;
+
   void Shutdown();
 
  private:
-  void EnsureSwapChainSize(int width, int height);
+  void EnsureSurface(int width, int height);
 
   Microsoft::WRL::ComPtr<ID3D11Device> m_device;
   Microsoft::WRL::ComPtr<ID3D11Device1> m_device1;
   Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_context;
-  Microsoft::WRL::ComPtr<IDXGISwapChain1> m_swapChain;
-  Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_rtv;
+  Microsoft::WRL::ComPtr<IDXGIDevice> m_dxgiDevice;
 
-  HANDLE m_cachedHandle = nullptr;
-  Microsoft::WRL::ComPtr<ID3D11Texture2D> m_cachedTexture;
-  int m_width = 0;
-  int m_height = 0;
+  winrt::Microsoft::UI::Xaml::Media::Imaging::SurfaceImageSource m_sis{nullptr};
+  int m_sisW = 0;
+  int m_sisH = 0;
   bool m_initialized = false;
 };

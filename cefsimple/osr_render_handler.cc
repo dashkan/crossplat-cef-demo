@@ -38,7 +38,7 @@ void OsrRenderHandler::GetViewRect(CefRefPtr<CefBrowser> browser,
                                     CefRect& rect) {
   std::lock_guard<std::mutex> lock(mutex_);
   rect = CefRect(0, 0, view_width_, view_height_);
-  DebugLog("GetViewRect: %dx%d\n", view_width_, view_height_);
+  // DebugLog("GetViewRect: %dx%d\n", view_width_, view_height_);
 }
 
 void OsrRenderHandler::OnPaint(CefRefPtr<CefBrowser> browser,
@@ -47,17 +47,15 @@ void OsrRenderHandler::OnPaint(CefRefPtr<CefBrowser> browser,
                                 const void* buffer,
                                 int width,
                                 int height) {
-  DebugLog("OnPaint: type=%d, w=%d, h=%d, buffer=%p\n", type, width, height, buffer);
+  // DebugLog("OnPaint: type=%d, w=%d, h=%d, buffer=%p\n", type, width, height, buffer);
 
   // Only handle the main view, not popups (for now).
   if (type != PET_VIEW) return;
 
   std::lock_guard<std::mutex> lock(mutex_);
   if (frame_callback_) {
-    DebugLog("OnPaint: calling frame_callback_\n");
     frame_callback_(buffer, width, height);
   } else {
-    DebugLog("OnPaint: NO frame_callback_ set!\n");
   }
 }
 
@@ -66,8 +64,7 @@ void OsrRenderHandler::OnAcceleratedPaint(
     PaintElementType type,
     const RectList& dirtyRects,
     const CefAcceleratedPaintInfo& info) {
-  DebugLog("OnAcceleratedPaint: type=%d, handle=%p, has_cb=%d\n",
-           type, info.shared_texture_handle, texture_callback_ ? 1 : 0);
+  // DebugLog("OnAcceleratedPaint: type=%d, handle=%p\n", type, info.shared_texture_handle);
   if (type != PET_VIEW) return;
 
   std::lock_guard<std::mutex> lock(mutex_);

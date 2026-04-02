@@ -66,5 +66,8 @@ class CEFBridgeWin {
       std::function<void()> onDismiss)>;
   static void SetContextMenuCallback(ContextMenuCallback cb);
 
+  // Force CEF to repaint the current view.
+  static void Invalidate();
+
   static bool IsInitialized();
 };

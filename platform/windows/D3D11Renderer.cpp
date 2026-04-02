@@ -20,18 +20,18 @@ static void D3DLog(const char* fmt, ...) {
   }
 }
 
-bool D3D11Renderer::Initialize(
-    winrt::Microsoft::UI::Xaml::Controls::SwapChainPanel const& panel,
-    int width, int height) {
-
+bool D3D11Renderer::Initialize() {
   D3D_FEATURE_LEVEL featureLevels[] = {
       D3D_FEATURE_LEVEL_11_1,
       D3D_FEATURE_LEVEL_11_0,
   };
   D3D_FEATURE_LEVEL selectedLevel;
 
+  // SurfaceImageSource requires D3D11_CREATE_DEVICE_BGRA_SUPPORT.
+  UINT createFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+
   HRESULT hr = D3D11CreateDevice(
-      nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
+      nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, createFlags,
       featureLevels, ARRAYSIZE(featureLevels),
       D3D11_SDK_VERSION, m_device.ReleaseAndGetAddressOf(),
       &selectedLevel, m_context.ReleaseAndGetAddressOf());
@@ -46,126 +46,87 @@ bool D3D11Renderer::Initialize(
     return false;
   }
 
-  // Get DXGI factory.
-  Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
-  m_device.As(&dxgiDevice);
-  Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
-  dxgiDevice->GetAdapter(&adapter);
-  Microsoft::WRL::ComPtr<IDXGIFactory2> factory;
-  adapter->GetParent(IID_PPV_ARGS(&factory));
-
-  // Create swap chain for composition.
-  m_width = (width > 0) ? width : 1;
-  m_height = (height > 0) ? height : 1;
-
-  DXGI_SWAP_CHAIN_DESC1 desc = {};
-  desc.Width = m_width;
-  desc.Height = m_height;
-  desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-  desc.SampleDesc.Count = 1;
-  desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-  desc.BufferCount = 2;
-  desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
-  desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
-
-  hr = factory->CreateSwapChainForComposition(
-      m_device.Get(), &desc, nullptr, m_swapChain.ReleaseAndGetAddressOf());
+  hr = m_device.As(&m_dxgiDevice);
   if (FAILED(hr)) {
-    D3DLog("CreateSwapChainForComposition FAILED: 0x%08X\n", hr);
+    D3DLog("QI IDXGIDevice FAILED: 0x%08X\n", hr);
     return false;
   }
-
-  // Bind to SwapChainPanel.
-  auto panelNative = panel.as<ISwapChainPanelNative>();
-  hr = panelNative->SetSwapChain(m_swapChain.Get());
-  if (FAILED(hr)) {
-    D3DLog("SetSwapChain FAILED: 0x%08X\n", hr);
-    return false;
-  }
-
-  // Create initial RTV.
-  Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
-  m_swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer));
-  m_device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_rtv.ReleaseAndGetAddressOf());
 
   m_initialized = true;
-  D3DLog("Initialize OK: %dx%d\n", m_width, m_height);
+  D3DLog("Initialize OK\n");
   return true;
 }
 
-void D3D11Renderer::EnsureSwapChainSize(int width, int height) {
-  if (width == m_width && height == m_height) return;
-  if (width <= 0 || height <= 0) return;
+void D3D11Renderer::EnsureSurface(int width, int height) {
+  if (m_sis && m_sisW == width && m_sisH == height) return;
 
-  // Release RTV before resizing (required by DXGI).
-  m_rtv = nullptr;
-  m_context->OMSetRenderTargets(0, nullptr, nullptr);
-  m_context->Flush();
+  m_sis = winrt::Microsoft::UI::Xaml::Media::Imaging::SurfaceImageSource(
+      width, height, true /* isOpaque */);
 
-  HRESULT hr = m_swapChain->ResizeBuffers(0, width, height,
-                                           DXGI_FORMAT_UNKNOWN, 0);
-  if (FAILED(hr)) {
-    D3DLog("ResizeBuffers FAILED: 0x%08X\n", hr);
-    return;
-  }
+  auto sisNative = m_sis.as<ISurfaceImageSourceNativeWithD2D>();
+  sisNative->SetDevice(m_dxgiDevice.Get());
 
-  // Re-create RTV.
-  Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
-  m_swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer));
-  m_device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_rtv.ReleaseAndGetAddressOf());
+  m_sisW = width;
+  m_sisH = height;
+  D3DLog("SurfaceImageSource created: %dx%d\n", width, height);
+}
 
-  m_width = width;
-  m_height = height;
+winrt::Microsoft::UI::Xaml::Media::Imaging::SurfaceImageSource
+D3D11Renderer::GetImageSource() const {
+  return m_sis;
 }
 
 void D3D11Renderer::RenderSharedTexture(HANDLE sharedHandle) {
   if (!m_initialized || !sharedHandle) return;
 
-  // Cache shared texture — re-open only when handle changes (cefclient pattern).
-  if (sharedHandle != m_cachedHandle) {
-    m_cachedTexture = nullptr;
-    HRESULT hr = m_device1->OpenSharedResource1(
-        sharedHandle, IID_PPV_ARGS(&m_cachedTexture));
-    if (FAILED(hr)) {
-      D3DLog("OpenSharedResource1 FAILED: 0x%08X\n", hr);
-      m_cachedHandle = nullptr;
-      return;
-    }
-    m_cachedHandle = sharedHandle;
-
-    // Log format on first open.
-    static bool logged = false;
-    if (!logged) {
-      D3D11_TEXTURE2D_DESC desc;
-      m_cachedTexture->GetDesc(&desc);
-      D3DLog("SharedTexture: %ux%u, format=%d\n", desc.Width, desc.Height, desc.Format);
-      logged = true;
-    }
+  // Open shared texture (fresh each frame per CEF docs).
+  Microsoft::WRL::ComPtr<ID3D11Texture2D> sharedTexture;
+  HRESULT hr = m_device1->OpenSharedResource1(
+      sharedHandle, IID_PPV_ARGS(&sharedTexture));
+  if (FAILED(hr)) {
+    D3DLog("OpenSharedResource1 FAILED: 0x%08X\n", hr);
+    return;
   }
 
-  if (!m_cachedTexture) return;
-
-  // Get source size and resize swap chain if needed.
   D3D11_TEXTURE2D_DESC srcDesc;
-  m_cachedTexture->GetDesc(&srcDesc);
-  EnsureSwapChainSize(srcDesc.Width, srcDesc.Height);
+  sharedTexture->GetDesc(&srcDesc);
 
-  // Get back buffer and copy.
-  Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
-  HRESULT hr = m_swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer));
-  if (FAILED(hr)) return;
+  // Recreate surface if texture size changed.
+  EnsureSurface(srcDesc.Width, srcDesc.Height);
 
-  m_context->CopyResource(backBuffer.Get(), m_cachedTexture.Get());
+  // BeginDraw → get D3D surface → copy → EndDraw.
+  auto sisNative = m_sis.as<ISurfaceImageSourceNativeWithD2D>();
 
-  DXGI_PRESENT_PARAMETERS params = {};
-  m_swapChain->Present1(0, 0, &params);
+  RECT updateRect = {0, 0, (LONG)srcDesc.Width, (LONG)srcDesc.Height};
+  POINT offset = {};
+  Microsoft::WRL::ComPtr<IDXGISurface> surface;
+
+  hr = sisNative->BeginDraw(updateRect, IID_PPV_ARGS(&surface), &offset);
+  if (FAILED(hr)) {
+    D3DLog("BeginDraw FAILED: 0x%08X\n", hr);
+    return;
+  }
+
+  Microsoft::WRL::ComPtr<ID3D11Texture2D> target;
+  hr = surface.As(&target);
+  if (FAILED(hr)) {
+    D3DLog("QI ID3D11Texture2D from surface FAILED: 0x%08X\n", hr);
+    sisNative->EndDraw();
+    return;
+  }
+
+  // Copy at the offset returned by BeginDraw.
+  D3D11_BOX srcBox = {0, 0, 0, srcDesc.Width, srcDesc.Height, 1};
+  m_context->CopySubresourceRegion(
+      target.Get(), 0, (UINT)offset.x, (UINT)offset.y, 0,
+      sharedTexture.Get(), 0, &srcBox);
+
+  sisNative->EndDraw();
 }
 
 void D3D11Renderer::Shutdown() {
-  m_cachedTexture = nullptr;
-  m_cachedHandle = nullptr;
-  m_rtv = nullptr;
-  m_swapChain = nullptr;
+  m_sis = nullptr;
+  m_dxgiDevice = nullptr;
   m_context = nullptr;
   m_device1 = nullptr;
   m_device = nullptr;

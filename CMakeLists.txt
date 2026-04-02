@@ -150,6 +150,8 @@ endif()
 # ============================================================
 
 if(OS_WINDOWS)
+    option(USE_SHARED_TEXTURES "Use D3D11 shared textures instead of software OnPaint" ON)
+
     set(CEF_TARGET "demo")
 
     # Logical target for linking libcef.
@@ -172,6 +174,8 @@ if(OS_WINDOWS)
         "${CMAKE_SOURCE_DIR}"
         "${CMAKE_SOURCE_DIR}/cefsimple/bridge"
     )
+    # Generate PDBs in Release so we can debug our code without needing CEF debug builds.
+    target_compile_options(cef_bridge PRIVATE "$<$<CONFIG:Release>:/Zi>")
 
     # ----------------------------------------------------------
     # WinUI 3 app (XAML + C++/WinRT + CEF bridge)
@@ -203,12 +207,18 @@ if(OS_WINDOWS)
     )
 
     target_link_libraries(${CEF_TARGET} PRIVATE cef_bridge)
+    if(USE_SHARED_TEXTURES)
+        target_compile_definitions(${CEF_TARGET} PRIVATE USE_SHARED_TEXTURES=1)
+        target_compile_definitions(cef_bridge PRIVATE USE_SHARED_TEXTURES=1)
+    endif()
     target_include_directories(${CEF_TARGET} PRIVATE
         "${CMAKE_SOURCE_DIR}"
         "${CMAKE_SOURCE_DIR}/cefsimple/bridge"
         "${CMAKE_SOURCE_DIR}/platform/windows"
     )
     SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
+    target_compile_options(${CEF_TARGET} PRIVATE "$<$<CONFIG:Release>:/Zi>")
+    target_link_options(${CEF_TARGET} PRIVATE "$<$<CONFIG:Release>:/DEBUG>")
 
     # XAML type settings.
     set_property(SOURCE platform/windows/App.xaml PROPERTY VS_XAML_TYPE "ApplicationDefinition")
@@ -272,6 +282,8 @@ if(OS_WINDOWS)
         cefsimple/renderer_app.cc
     )
     SET_EXECUTABLE_TARGET_PROPERTIES(cef_subprocess)
+    target_compile_options(cef_subprocess PRIVATE "$<$<CONFIG:Release>:/Zi>")
+    target_link_options(cef_subprocess PRIVATE "$<$<CONFIG:Release>:/DEBUG>")
     add_dependencies(cef_subprocess libcef_dll_wrapper)
     target_link_libraries(cef_subprocess PRIVATE libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS})
     target_include_directories(cef_subprocess PRIVATE "${CMAKE_SOURCE_DIR}")

@@ -85,7 +85,13 @@ void CEFBridgeWin::CreateBrowser(int width, int height) {
 
   CefWindowInfo window_info;
   window_info.SetAsWindowless(nullptr);
+#if USE_SHARED_TEXTURES
+  window_info.shared_texture_enabled = true;
+  DebugLog("CreateBrowser: shared_texture_enabled = TRUE (GPU path)\n");
+#else
   window_info.shared_texture_enabled = false;
+  DebugLog("CreateBrowser: shared_texture_enabled = FALSE (software path)\n");
+#endif
 
   CefBrowserSettings browser_settings;
   browser_settings.windowless_frame_rate = 60;
@@ -264,6 +270,14 @@ static void ApplyContextMenuCallback() {
 void CEFBridgeWin::SetContextMenuCallback(ContextMenuCallback cb) {
   g_contextMenuCallback = std::move(cb);
   ApplyContextMenuCallback();
+}
+
+void CEFBridgeWin::Invalidate() {
+  if (!g_client) return;
+  auto browser = g_client->GetBrowser();
+  if (browser) {
+    browser->GetHost()->Invalidate(PET_VIEW);
+  }
 }
 
 bool CEFBridgeWin::IsInitialized() {

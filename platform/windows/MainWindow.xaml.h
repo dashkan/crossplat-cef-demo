@@ -3,6 +3,10 @@
 
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
 
+#if USE_SHARED_TEXTURES
+class D3D11Renderer;
+#endif
+
 namespace winrt::demo::implementation {
     struct MainWindow : MainWindowT<MainWindow> {
         MainWindow();
@@ -48,6 +52,10 @@ namespace winrt::demo::implementation {
         int m_bitmapAllocW = 0;
         int m_bitmapAllocH = 0;
         void UpdateBitmap(const void* buffer, int width, int height);
+#if USE_SHARED_TEXTURES
+        D3D11Renderer* m_d3dRenderer = nullptr;
+        bool m_d3dInitialized = false;
+#endif
     };
 }
 
